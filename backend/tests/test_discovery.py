@@ -16,6 +16,13 @@ def mock_snmp():
         yield mock_get_cmd
 
 @pytest.fixture
+def no_reverse_dns():
+    # A real PTR lookup depends on the host's resolver: CI runners resolve
+    # 192.168.x.x to cloud host names, which would hide the SNMP sysName.
+    with patch.object(discovery_engine, "_resolve_hostname", new=AsyncMock(return_value=None)):
+        yield
+
+@pytest.fixture
 def mock_ping():
     with patch("discovery_engine.ping") as mock_ping_func:
         yield mock_ping_func
@@ -52,7 +59,7 @@ async def test_ping_sweep_finds_hosts(mock_ping):
         assert discovery_engine._scan_progress > 0
 
 @pytest.mark.asyncio
-async def test_snmp_identification(mock_snmp):
+async def test_snmp_identification(mock_snmp, no_reverse_dns):
     # Test that _identify_device logic works
     # Mocking snmp response for Ubiquiti
     
@@ -79,7 +86,7 @@ async def test_snmp_identification(mock_snmp):
     assert result["hostname"] == "UAP-Lobby"
 
 @pytest.mark.asyncio
-async def test_snmp_identification_synology(mock_snmp):
+async def test_snmp_identification_synology(mock_snmp, no_reverse_dns):
     varBinds = [
         (None, "Linux DiskStation 4.4.59+ #25556 SMP PREEMPT Mon Mar 4 14:32:20 CST 2019 x86_64 GNU/Linux synology_apollolake_918+"), 
         (None, "1.3.6.1.4.1.6574.1.2"), 
